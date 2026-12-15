@@ -69,7 +69,7 @@ export function DatetimePicker(
   }
 
   const PickRef = useRef<IPickerInstance & any>({})
-  const [innerValue, setInnerValue] = useState<any>(Date.now()) // 真正的选中的值还是在picker里面
+  const [innerValue, setInnerValue] = useState<any>(null) // 真正的选中的值还是在picker里面
   const [columns, setColumns] = useState<(string | number)[]>([])
   const minHour_ = minHour
   const maxHour_ = maxHour
@@ -143,11 +143,11 @@ export function DatetimePicker(
       }
       const { maxYear, maxDate, maxMonth, maxHour, maxMinute } = getBoundary(
         'max',
-        nowValue || innerValue,
+        nowValue ?? innerValue,
       )
       const { minYear, minDate, minMonth, minHour, minMinute } = getBoundary(
         'min',
-        nowValue || innerValue,
+        nowValue ?? innerValue,
       )
       const result = [
         {
@@ -275,8 +275,7 @@ export function DatetimePicker(
     [maxDate, maxHour, maxMinute, minDate, minHour, minMinute, type],
   )
 
-  const updateCurrentValue = (current) => {
-    const val = correctValue(current)
+  const syncColumns = (val) => {
     const isEqual = val === innerValue
     if (!isEqual) {
       updateColumnValue(val).then(() => {
@@ -294,16 +293,21 @@ export function DatetimePicker(
     }
   }
 
+  const updateCurrentValue = (current) => syncColumns(correctValue(current))
+
   useLayoutEffect(
     function () {
       let v = value
       if (type !== 'time' && typeof value === 'string') {
         v = new Date(value).getTime()
       }
-      updateCurrentValue(v)
-      setTimeout(() => {
-        setInnerValue(v)
+      const val = correctValue(v)
+      syncColumns(val)
+      const timer = setTimeout(() => {
+        // 日期列需要校正后的时间戳。未选择时保留占位符。
+        setInnerValue(type !== 'time' && isValidDate(v) ? val : v)
       }, 120)
+      return () => clearTimeout(timer)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [type, minDate, maxDate, minHour, maxHour, minMinute, maxMinute, value],
