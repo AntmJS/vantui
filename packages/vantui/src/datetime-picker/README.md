@@ -18,9 +18,28 @@ import { DatetimePicker } from '@antmjs/vantui'
 
 ### 选择完整时间
 
-`value` 为 Date 对象。
+`value` 支持时间戳、Date 对象和日期时间字符串。
 
 ::: $demo1 :::
+
+### 默认选中今天
+
+如果希望首次打开时就选中今天，可以在组件挂载时保存当前时间并传给 `value`。这样父组件重新渲染时，初始值不会跟着变化。
+
+```tsx
+import { useState } from 'react'
+import { DatetimePicker } from '@antmjs/vantui'
+
+export default function Demo() {
+  const [today] = useState(() => Date.now())
+
+  return <DatetimePicker mode="content" type="date" value={today} />
+}
+```
+
+`minDate` 和 `maxDate` 限制可选范围。若今天超出范围，将选中最近的边界。只想默认选中今天、仍允许选择过去的日期时，无需把 `minDate` 设为今天。
+
+上述示例会直接显示日期。如果需要在用户确认前显示“请选择”，请留空 `value`。此时面板从可选范围的起点开始。
 
 ### 不同类型
 
