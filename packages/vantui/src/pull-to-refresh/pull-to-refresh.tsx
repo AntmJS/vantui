@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { View, Text } from '@tarojs/components'
 import { Loading } from '../loading'
 import { getRect } from '../common/utils'
@@ -34,11 +34,11 @@ export default function PullToRefresh(props: IPullToRefreshProps) {
   const [statusHeight, setStatusHeight] = useState(0)
   const [status, setStatus] = useState<IStatus>('pull') // 待拖拽
   const [componentIndex] = useState(initIndex++)
-  const [touch] = useState({
-    start: 0,
-    time: 0,
-    maxStart: 0,
-  })
+  const touch = useRef<{
+    start: number
+    time: number
+    ready: boolean
+  } | null>(null)
 
   const renderHeight = useMemo(() => {
     return statusHeight > headHeight ? headHeight : statusHeight
@@ -55,50 +55,68 @@ export default function PullToRefresh(props: IPullToRefreshProps) {
   }, [headHeight, statusHeight])
 
   const reset = useCallback(() => {
-    touch.start = 0
-    touch.time = 0
+    touch.current = null
     setStatusHeight(0)
     setStatus('pull')
-  }, [touch])
+  }, [])
 
   const onTouchStart = useCallback(
-    function (event) {
-      if (!disable && status === 'pull') {
-        const start = event.touches[0].clientY
-        if (start < touch.maxStart) {
-          touch.start = event.touches[0].clientY
-          touch.time = Date.now()
-        } else {
-          touch.time = Date.now() + 9999 * 1000
-        }
-      }
+    async function (event) {
+      if (disable || status !== 'pull') return
+
+      const start = event.touches[0].clientY
+      const gesture = { start, time: Date.now(), ready: false }
+      touch.current = gesture
+
+      // 滚动后刷新头的位置会变化，异步测量结果只对本次手势生效。
+      const rect: any = await getRect(
+        null,
+        `.${clsPrefix}-status${componentIndex}`,
+        rectWrapper,
+      ).catch(() => null)
+      if (!rect || rect.top < 0) return
+      const offset = start - rect.top
+      gesture.ready = offset >= 0 && offset < touchMaxStart
     },
-    [disable, status, touch],
+    [componentIndex, disable, rectWrapper, status, touchMaxStart],
   )
 
   const onTouchMove = useCallback(
     function (event) {
+      const gesture = touch.current
       if (
         !disable &&
-        Date.now() - touch.time > touchMinTime &&
+        gesture?.ready &&
+        Date.now() - gesture.time > touchMinTime &&
         (status === 'pull' || status === 'release')
       ) {
         event.preventDefault()
         event.stopPropagation()
-        let y = event.touches[0].clientY - touch.start
+        let y = event.touches[0].clientY - gesture.start
         if (y < 0) y = 0
 
         setStatusHeight(y)
       }
     },
-    [disable, status, touch.start, touch.time, touchMinTime],
+    [disable, status, touchMinTime],
   )
 
+  const onTouchCancel = useCallback(() => {
+    if (touch.current) reset()
+  }, [reset])
+
   const onTouchEnd = useCallback(async () => {
-    if (status === 'release' && rendermarginTop === 30) {
+    if (!touch.current) return
+    touch.current = null
+    if (!disable && status === 'release' && rendermarginTop === 30) {
       setStatus('loading')
       setStatusHeight(headHeight)
-      await onRefresh()
+      try {
+        await onRefresh()
+      } catch (error) {
+        reset()
+        throw error
+      }
       setStatus('success')
       setTimeout(() => {
         reset()
@@ -106,18 +124,15 @@ export default function PullToRefresh(props: IPullToRefreshProps) {
     } else {
       reset()
     }
-  }, [headHeight, onRefresh, rendermarginTop, reset, status, successDuration])
-
-  useEffect(() => {
-    setTimeout(() => {
-      getRect(null, `.${clsPrefix}-status${componentIndex}`, rectWrapper).then(
-        (res: any) => {
-          touch.maxStart = res.top + touchMaxStart
-        },
-      )
-    }, 100)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [
+    disable,
+    headHeight,
+    onRefresh,
+    rendermarginTop,
+    reset,
+    status,
+    successDuration,
+  ])
 
   useEffect(() => {
     if (rendermarginTop === 30) {
@@ -131,6 +146,7 @@ export default function PullToRefresh(props: IPullToRefreshProps) {
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchCancel}
       className={`${clsPrefix}`}
     >
       <View

@@ -14,7 +14,11 @@ import { PullToRefresh } from '@antmjs/vantui'
 
 ::: $demo1 :::
 
-解决和滚动操作冲突问题
+### 和滚动区域配合使用
+
+每次触摸开始时，组件会重新测量刷新头的位置。当刷新头已滚出页面上方时，下拉只会滚动页面。回到顶部后，从刷新头往下 `touchMaxStart` 范围内开始下拉即可刷新。
+
+如果内容在独立的 `ScrollView` 中滚动，刷新头的位置可能保持不变。此时可用 `disable` 在内容回到顶部前禁用下拉刷新。
 
 ```jsx
 function Index() {
