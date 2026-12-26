@@ -237,9 +237,16 @@ pxTransform(10)
 
 [参考 Taro 配置](https://docs.taro.zone/docs/next/config-detail#designwidth)
 
+编译样式时，以下配置按文件路径区分 VantUI 样式（750）和业务样式（375）。
+
+在支持运行时回调的 Taro 版本中，`pxTransform(40)` 会把数字 `40` 传给 `designWidth`。此时没有文件路径，示例按业务设计宽度 375 换算，在小程序中得到 `80rpx`。如果希望按钮的加载图标保持 `40rpx`，可为 `Button` 设置 `loadingSize="40rpx"`。
+
 ```js
 config = {
   designWidth(input) {
+    if (!input || typeof input !== 'object' || typeof input.file !== 'string') {
+      return 375
+    }
     if (input.file.replace(/\\+/g, '/').indexOf('@antmjs/vantui') > -1) {
       return 750
     }
