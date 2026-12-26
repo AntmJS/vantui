@@ -335,13 +335,13 @@ const Picker = forwardRef(function Index(
   }, [columns, columnsInner])
 
   useEffect(() => {
-    if (mode === 'content' && show) {
-      setTimeout(() => {
-        onShow?.()
-        valuesInner && setValues(valuesInner)
-      }, 200)
-    }
-  }, [valuesInner, show])
+    if (mode !== 'content' || !show) return
+    const timer = setTimeout(() => {
+      onShow?.()
+      valuesInner && setValues(valuesInner)
+    }, 200)
+    return () => clearTimeout(timer)
+  }, [mode, valuesInner, show])
 
   const mainRender = (
     <View

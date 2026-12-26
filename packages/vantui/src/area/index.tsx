@@ -43,11 +43,13 @@ function Index(props: AreaProps, ref?: React.Ref<unknown>) {
   }
   const pickerRef = useRef<any>(null)
   const codeRef = useRef<any>('')
+  const pendingIndexes = useRef<number[]>()
+  const indexTimer = useRef<ReturnType<typeof setTimeout>>()
   const columns = useMemo(
     () => [{ values: [] }, { values: [] }, { values: [] }],
     [],
   )
-  const [valueInner, setValueInner] = useState<any>()
+  const [valueInner, setValueInner] = useState<any>(value)
   const typeToColumnsPlaceholderRef = useRef<any>({})
 
   useEffect(() => {
@@ -189,6 +191,13 @@ function Index(props: AreaProps, ref?: React.Ref<unknown>) {
     return ''
   }, [_getConfig, columnsPlaceholder])
 
+  useEffect(() => {
+    return () => {
+      pendingIndexes.current = undefined
+      clearTimeout(indexTimer.current)
+    }
+  }, [])
+
   const _setValues = useCallback(() => {
     const picker = _getPicker()
 
@@ -200,7 +209,9 @@ function Index(props: AreaProps, ref?: React.Ref<unknown>) {
     const provinceList = _getList('province')
     const cityList = _getList('city', code.slice(0, 2))
     const stack: any[] = []
-    const indexes: any[] = []
+    const indexes: number[] = []
+    clearTimeout(indexTimer.current)
+    pendingIndexes.current = indexes
 
     if (columnsNum >= 1) {
       stack.push(picker.setColumnValues(0, provinceList, false))
@@ -221,9 +232,13 @@ function Index(props: AreaProps, ref?: React.Ref<unknown>) {
     }
     return Promise.all(stack)
       .then(() => {
-        // 由于picker.setColumnValues初始化每一项初始值的操作为异步
-        setTimeout(() => {
-          picker.setIndexes(indexes)
+        // 只恢复最后一次更新的选中项。等待列初始化期间弹层可能已关闭。
+        if (pendingIndexes.current !== indexes) return
+        indexTimer.current = setTimeout(() => {
+          const current = _getPicker()
+          if (current && indexes.every((_, i) => current.children.current[i])) {
+            current.setIndexes(indexes)
+          }
         }, 120)
       })
       .catch(() => {})
@@ -300,10 +315,6 @@ function Index(props: AreaProps, ref?: React.Ref<unknown>) {
     }
   }, [columnsPlaceholder])
 
-  useEffect(() => {
-    _setValues()
-  }, [_setValues, areaList, value])
-
   useImperativeHandle(ref, () => {
     return {
       reset,
@@ -352,6 +363,10 @@ function Index(props: AreaProps, ref?: React.Ref<unknown>) {
   useEffect(() => {
     codeRef.current = valueArr[valueArr.length - 1] || ''
   }, [valueArr])
+
+  useEffect(() => {
+    _setValues()
+  }, [_setValues, valueArr])
 
   const _renderContent = useCallback(() => {
     if (valueArr.length && areaList) {
