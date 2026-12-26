@@ -107,9 +107,9 @@ export function Stepper(
   const _isDisabled = useCallback(
     (type) => {
       if (type === 'plus') {
-        return disabled || disablePlus || currentValue >= max
+        return disabled || disablePlus || +currentValue >= +max
       }
-      return disabled || disableMinus || currentValue <= min
+      return disabled || disableMinus || +currentValue <= +min
     },
     [currentValue, disableMinus, disablePlus, disabled, max, min],
   )
@@ -272,7 +272,7 @@ export function Stepper(
           className={
             'minus-class ' +
             utils.bem('stepper__minus', {
-              disabled: disabled || disableMinus || currentValue <= min,
+              disabled: _isDisabled('minus'),
             })
           }
           hoverClass="van-stepper__minus--hover"
@@ -314,7 +314,7 @@ export function Stepper(
           className={
             'plus-class ' +
             utils.bem('stepper__plus', {
-              disabled: disabled || disablePlus || currentValue >= max,
+              disabled: _isDisabled('plus'),
             })
           }
           hoverClass="van-stepper__plus--hover"
