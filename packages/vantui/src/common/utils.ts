@@ -47,8 +47,17 @@ export function addUnit(value: any) {
   }
   return /^-?\d+(\.\d+)?$/.test('' + value) ? Taro.pxTransform(value) : value
 }
+
+function hasNativeAnimationFrame() {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.requestAnimationFrame === 'function' &&
+    typeof window.cancelAnimationFrame === 'function'
+  )
+}
+
 export function requestAnimationFrame(cb: any) {
-  if (window.requestAnimationFrame) {
+  if (hasNativeAnimationFrame()) {
     return window.requestAnimationFrame(cb)
   }
 
@@ -56,7 +65,7 @@ export function requestAnimationFrame(cb: any) {
 }
 
 export function cancelAnimationFrame(id: any) {
-  if (window.cancelAnimationFrame) {
+  if (hasNativeAnimationFrame()) {
     return window.cancelAnimationFrame(id)
   }
 
