@@ -24,8 +24,7 @@ export function useTransition({
   leaveActiveClass,
   leaveToClass,
 }: TransitionProps) {
-  const transitionEnded = useRef(false)
-  const status = useRef('')
+  const endTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [display, setDisplay] = useState(false)
   const [inited, setInited] = useState(false)
   const [currentDuration, setCurrentDuration] = useState(0)
@@ -49,81 +48,56 @@ export function useTransition({
     name,
   ])
   const onTransitionEnd = useCallback(() => {
-    if (transitionEnded.current) {
-      return
-    }
-    transitionEnded.current = true
-    if (status.current === 'enter') {
+    // Popup also receives native transitionend. Only the active timer may finish.
+    if (endTimer.current === null) return
+    clearTimeout(endTimer.current)
+    endTimer.current = null
+    if (show) {
       onAfterEnter?.()
     } else {
       onAfterLeave?.()
-    }
-
-    if (!show && display) {
-      // this.setData({ display: false })
       setDisplay(false)
     }
-  }, [display, onAfterEnter, onAfterLeave, show])
-  const _enter = useCallback(() => {
-    // debugger
-    // const { duration, name } = this.data
+  }, [onAfterEnter, onAfterLeave, show])
 
-    const currentDuration = isObj(duration) ? (duration as any).enter : duration
-    status.current = 'enter'
-    // this.$emit('before-enter')
-    onBeforeEnter?.()
-    requestAnimationFrame(() => {
-      if (status.current !== 'enter') {
-        return
-      }
-      onEnter?.()
-      setInited(true)
-      setDisplay(true)
-      setClasses(classNames.enter)
-      setCurrentDuration(currentDuration)
-      requestAnimationFrame(() => {
-        if (status.current !== 'enter') {
-          return
-        }
-        transitionEnded.current = false
-        setTimeout(() => onTransitionEnd(), currentDuration)
-        setClasses(classNames['enter-to'])
-      })
-    })
-  }, [duration, onBeforeEnter, onEnter, classNames, onTransitionEnd])
-  const _leave = useCallback(() => {
-    if (!display) {
-      return
-    }
-    const currentDuration = isObj(duration) ? (duration as any).leave : duration
-    status.current = 'leave'
-    onBeforeLeave?.()
-    requestAnimationFrame(() => {
-      if (status.current !== 'leave') {
-        return
-      }
-      // this.$emit('leave')
-      onLeave?.()
-      setClasses(classNames.leave)
-      setCurrentDuration(currentDuration)
-
-      requestAnimationFrame(() => {
-        if (status.current !== 'leave') {
-          return
-        }
-        transitionEnded.current = false
-        setTimeout(() => onTransitionEnd(), currentDuration)
-        setClasses(classNames['leave-to'])
-      })
-    })
-  }, [classNames, display, duration, onBeforeLeave, onLeave, onTransitionEnd])
   useEffect(() => {
-    if (show && (!classes || !classes.includes(classNames['enter-to']))) {
-      _enter()
+    if (!show && !display) return
+
+    // Each visibility change owns both frames and its fallback timer. Checking
+    // only the direction misses an enter → leave → enter within the same frame.
+    let cancelled = false
+    const phase = show ? 'enter' : 'leave'
+    const ms = isObj(duration) ? (duration as any)[phase] : duration
+    const before = show ? onBeforeEnter : onBeforeLeave
+    before?.()
+
+    requestAnimationFrame(() => {
+      if (cancelled) return
+      if (show) {
+        onEnter?.()
+        setInited(true)
+        setDisplay(true)
+      } else {
+        onLeave?.()
+      }
+      setClasses(classNames[phase])
+      setCurrentDuration(ms)
+
+      requestAnimationFrame(() => {
+        if (cancelled) return
+        endTimer.current = setTimeout(onTransitionEnd, ms)
+        setClasses(show ? classNames['enter-to'] : classNames['leave-to'])
+      })
+    })
+
+    return () => {
+      cancelled = true
+      if (endTimer.current !== null) {
+        clearTimeout(endTimer.current)
+        endTimer.current = null
+      }
     }
-    if (!show) {
-      _leave()
-    }
+    // Only visibility changes start a transition.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show])
 
