@@ -387,7 +387,9 @@ class FormStore {
 
         if (value || value === 0) {
           if (isReg(rule)) {
-            status = rule.test(value) ? 'resolve' : 'reject'
+            // g / y 会读写 lastIndex，共用规则时每次都从头匹配
+            const pattern = rule.global || rule.sticky ? new RegExp(rule) : rule
+            status = pattern.test(value) ? 'resolve' : 'reject'
             if (status === 'reject') {
               this.model[name].message = message
               break
@@ -417,15 +419,8 @@ class FormStore {
                   (error as Error)?.message || message || '校验失败'
                 break
               }
-            } else {
-              // 执行规则函数
-              rule(value, validateCallback)
-
-              // 如果回调没有被立即调用，可能是异步回调
-              // 但我们不能在这里等待它，因为可能永远不会被调用
-              if (status === 'reject') {
-                break
-              }
+            } else if (status === 'reject') {
+              break
             }
           }
         }
