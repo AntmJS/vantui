@@ -173,6 +173,19 @@ export function Field(props: FieldProps) {
       onClear?.()
     })
   }
+  // H5 点击时 blur 会先移除清除图标。在按下时处理，并避免触摸触发两次。
+  const clearEvents =
+    process.env.TARO_ENV === 'h5' &&
+    typeof window !== 'undefined' &&
+    window.PointerEvent
+      ? {
+          onPointerDown: (event: React.PointerEvent) => {
+            if (event.button !== 0) return
+            event.preventDefault()
+            _clear()
+          },
+        }
+      : { onTouchStart: _clear }
   const _confirm = function (event: any) {
     const { value = '' } = event.detail || {}
     setShowClear(value)
@@ -352,7 +365,7 @@ export function Field(props: FieldProps) {
           <Icon
             name={clearIcon}
             className="van-field__clear-root van-field__icon-root"
-            onTouchStart={_clear}
+            {...clearEvents}
           ></Icon>
         )}
         <View className="van-field__icon-container" onClick={onClickIcon}>
