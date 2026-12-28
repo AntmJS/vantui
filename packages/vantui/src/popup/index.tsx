@@ -153,7 +153,7 @@ export function Popup(props: PopupProps) {
             show={show}
             zIndex={zIndex}
             style={overlayStyle}
-            className={overlayClassName}
+            className={`van-overlay--popup ${overlayClassName || ''}`}
             duration={duration}
             onClick={_onClickOverlay}
             lockScroll={lockScroll}
