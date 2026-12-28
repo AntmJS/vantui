@@ -4,8 +4,6 @@
 
 用于选择时间，支持日期、时分等时间维度，通常与 [弹出层](#/popup) 组件配合使用。
 
-> `v3.5`由于`picker`新增`mode=content`模式，当前 DatetimePicker 版本做了相应适配，这个模式下面 onInput 再确认的时候触发，value 支持字符串格式. 对之前版本平铺模式存在的影响，`onConfirm`输出的具体值为`YYYY-MM-DD HH:mm:ss`的时间格式，可以通过`formtValue`修改，如改成时间戳返回
-
 ### 引入
 
 在 Taro 文件中引入组件
@@ -21,6 +19,21 @@ import { DatetimePicker } from '@antmjs/vantui'
 `value` 支持时间戳、Date 对象和日期时间字符串。
 
 ::: $demo1 :::
+
+### 确认时如何取值
+
+`mode="content"` 时，在 `onInput` 中读取 `event.detail.value`。平铺模式（默认）下，`onInput` 会在值变化时触发，点击确认后请在 `onConfirm` 中读取 `event.detail.value`。
+
+默认格式取决于 `type`：
+
+| `type`       | 确认值示例         |
+| ------------ | ------------------ |
+| `datetime`   | `2026-03-05 09:07` |
+| `date`       | `2026-03-05`       |
+| `year-month` | `2026-03`          |
+| `time`       | `09:07`            |
+
+`datetime` 和 `time` 只能选到分钟。即使初始时间包含秒，确认时也没有秒这一列。若接口要求固定补上 `:00`，可用 `formatValue` 自定义返回值。例如，时间模式下选中 `09:07`，补零后得到 `09:07:00`，无法据此还原初始时间的秒数。
 
 ### 默认选中今天
 
