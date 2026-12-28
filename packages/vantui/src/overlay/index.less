@@ -13,4 +13,9 @@
   .theme(z-index, '@overlay-z-index');
 
   .theme(background-color, '@overlay-background-color');
+
+  // 默认与弹窗同层，后一个弹窗的遮罩才能按节点顺序盖住前一个弹窗。
+  &--popup {
+    z-index: var(--overlay-z-index, var(--popup-z-index, @popup-z-index));
+  }
 }
