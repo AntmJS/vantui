@@ -24,17 +24,6 @@ export type OnResize<TRecord> = (
  */
 export type OnRemove<TRecord> = (item: TRecord) => void
 
-interface InitItem<TRecord> {
-  item: TRecord
-  size: WaterfallFlowItemSize
-}
-
-interface ItemResizeStatus<TRecord> {
-  lastSize: WaterfallFlowItemSize
-  isResizing: boolean
-  item: TRecord
-}
-
 type AttributesRes<TRecord> = [
   number,
   Record<string, WaterfallFlowItemAttributes>,
@@ -66,11 +55,8 @@ export const useWaterfallAttributes = <TRecord extends BaseRecord>(
     [...Array(columnNum)].map(() => ({ height: 0, items: [] })),
   )
 
-  // 一个队列，用来存储各个元素的尺寸变化，然后统一计算更新，Taro.nextTick?
-  const initItemsQueueRef = useRef<InitItem<TRecord>[]>([])
-  const itemResizeStatusRef = useRef<Map<string, ItemResizeStatus<TRecord>>>(
-    new Map(),
-  )
+  // 图片加载和尺寸监听可能在同一轮上报同一项。保留首次入队顺序和最后一次尺寸。
+  const pendingSizesRef = useRef(new Map<string, WaterfallFlowItemSize>())
 
   useEffect(() => {
     attributesRef.current = new Map<string, WaterfallFlowItemAttributes>()
@@ -81,94 +67,65 @@ export const useWaterfallAttributes = <TRecord extends BaseRecord>(
     forceUpdate()
   }, [columnNum, forceUpdate])
 
-  const initItem = usePersistFn(
-    (item: TRecord, size: WaterfallFlowItemSize) => {
-      const columnHeights = columnsRef.current.map((column) => column.height)
-      const minHeight = Math.min(...columnHeights)
-      const minHeightIndex = columnHeights.indexOf(minHeight)
-      const increaseHeight = minHeight ? verticalGutter : 0
-      attributesRef.current.set(item.key, {
-        // 计算每一项的位置、宽高、列索引
-        key: item.key,
-        left: minHeightIndex * (size.width + horizontalGutter),
-        top: minHeight + increaseHeight,
-        width: size.width,
-        height: size.height,
-        columnIndex: minHeightIndex,
-      })
-      columnsRef.current[minHeightIndex]!.height += size.height + increaseHeight
-      columnsRef.current[minHeightIndex]!.items.push(item.key)
-    },
-  )
-
-  // 初始化
-  useNextTick(() => {
-    const hasInit = initItemsQueueRef.current?.length > 0
-    while (initItemsQueueRef.current?.length > 0) {
-      const { item, size } =
-        initItemsQueueRef.current.shift() ??
-        ({} as {
-          item: TRecord
-          size: WaterfallFlowItemSize
-        })
-      initItem(item, size)
-    }
-    hasInit && forceUpdate()
+  const initItem = usePersistFn((key: string, size: WaterfallFlowItemSize) => {
+    const columnHeights = columnsRef.current.map((column) => column.height)
+    const minHeight = Math.min(...columnHeights)
+    const minHeightIndex = columnHeights.indexOf(minHeight)
+    const increaseHeight = minHeight ? verticalGutter : 0
+    attributesRef.current.set(key, {
+      // 计算每一项的位置、宽高、列索引
+      key,
+      left: minHeightIndex * (size.width + horizontalGutter),
+      top: minHeight + increaseHeight,
+      width: size.width,
+      height: size.height,
+      columnIndex: minHeightIndex,
+    })
+    columnsRef.current[minHeightIndex]!.height += size.height + increaseHeight
+    columnsRef.current[minHeightIndex]!.items.push(key)
   })
 
-  const refreshColumns = usePersistFn(
-    (item: TRecord, size: WaterfallFlowItemSize) => {
-      const positionItem = attributesRef.current.get(item?.key)
-      if (typeof positionItem?.columnIndex !== 'number') {
-        return
+  // 从实际保留的项计算列高，间距只加在两项之间。
+  const refreshColumn = usePersistFn((column: WaterfallFlowColumn) => {
+    let height = 0
+    column.items.forEach((key) => {
+      const item = attributesRef.current.get(key)!
+      const top = height ? height + verticalGutter : 0
+      if (item.top !== top) {
+        attributesRef.current.set(key, { ...item, top })
       }
-      // 计算出当前项在所在列的索引，然后更新该列的高度
-      const { columnIndex } = positionItem
-      const { items } = columnsRef.current[columnIndex]!
-      // 获取当前项所在的索引
-      const index = items.indexOf(item?.key)
-      const { height = 0, ...otherProps } =
-        attributesRef.current.get(item?.key) ??
-        ({} as WaterfallFlowItemAttributes)
-      // 计算出当前项的高度和间隔的差值
-      const minusHeight = height - size.height
-      attributesRef.current.set(item?.key, {
-        ...otherProps,
-        height: size.height,
-      })
-      for (let i = index + 1; i < items.length; i++) {
-        const nextKey = items[i]!
-        const nextItem =
-          attributesRef.current.get(nextKey) ??
-          ({} as WaterfallFlowItemAttributes)
-        const { top: nextTop } = nextItem
-        // 当前列的后续项的top值需要减去当前项的高度和间隔
-        attributesRef.current.set(nextKey, {
-          ...nextItem,
-          top: nextTop - minusHeight,
-        })
-      }
-      columnsRef.current[columnIndex]!.height -= minusHeight
-    },
-  )
+      height = top + item.height
+    })
+    column.height = height
+  })
 
-  // 处理resize
   useNextTick(() => {
-    const entries = [...itemResizeStatusRef.current]
-    const hasResizing = entries.some(([, { isResizing }]) => isResizing)
-    if (!hasResizing) {
+    const pending = pendingSizesRef.current
+    if (!pending.size) {
       return
     }
-    entries.forEach(([key, resizeStatus]) => {
-      const { lastSize, isResizing, item } = resizeStatus
-      if (isResizing) {
-        refreshColumns(item, lastSize)
-        itemResizeStatusRef.current.set(key, {
-          ...resizeStatus,
-          isResizing: false,
-        })
+
+    // 保持先放置新项、再更新已有列的顺序，每列至多重算一次。
+    const changedColumns = new Set<number>()
+    pending.forEach((size, key) => {
+      const item = attributesRef.current.get(key)
+      if (!item) {
+        initItem(key, size)
+        return
+      }
+      const { columnIndex } = item
+      attributesRef.current.set(key, {
+        ...item,
+        width: size.width,
+        height: size.height,
+        left: columnIndex * (size.width + horizontalGutter),
+      })
+      if (item.height !== size.height) {
+        changedColumns.add(columnIndex)
       }
     })
+    pending.clear()
+    changedColumns.forEach((index) => refreshColumn(columnsRef.current[index]!))
     forceUpdate()
   })
 
@@ -177,53 +134,21 @@ export const useWaterfallAttributes = <TRecord extends BaseRecord>(
       if (!(size?.width ?? size?.height ?? false)) {
         return
       }
-      const { columnIndex } = attributesRef.current.get(item?.key) ?? {}
-      // 如果已经计算好所在列，则走更新逻辑
-      if (typeof columnIndex === 'number') {
-        itemResizeStatusRef.current.set(item?.key, {
-          lastSize: size,
-          isResizing: true,
-          item,
-        })
-      } else {
-        initItemsQueueRef.current.push({
-          item,
-          size,
-        })
-      }
+      pendingSizesRef.current.set(item.key, size)
       forceUpdate()
     },
   )
 
   const onRemove = usePersistFn((item: TRecord) => {
-    const positionItem = attributesRef.current.get(item?.key)
-    if (typeof positionItem?.columnIndex !== 'number') {
+    pendingSizesRef.current.delete(item.key)
+    const positionItem = attributesRef.current.get(item.key)
+    if (!positionItem) {
       return
     }
-    // 计算出当前项在所在列的索引，然后更新该列的高度
-    const { columnIndex } = positionItem
-    const { items } = columnsRef.current[columnIndex]!
-    const index = items.indexOf(item?.key)
-    const { top = 0, height: minusHeight = 0 } =
-      attributesRef.current.get(item?.key) ?? {}
-    let columnHeight = top
-    for (let i = index + 1; i < items.length; i++) {
-      const nextKey = items[i]!
-      const nextItem =
-        attributesRef.current.get(nextKey) ??
-        ({} as WaterfallFlowItemAttributes)
-      const { top: nextTop, height: nextHeight } = nextItem
-      // 当前列的后续项的top值需要减去当前项的高度和间隔
-      attributesRef.current.set(nextKey, {
-        ...nextItem,
-        top: nextTop - minusHeight - verticalGutter,
-      })
-      const increaseGutter = columnHeight && verticalGutter
-      columnHeight += nextHeight + increaseGutter
-    }
-    columnsRef.current[columnIndex]!.height = columnHeight
-    columnsRef.current[columnIndex]!.items.splice(index, 1)
-    attributesRef.current.delete(item?.key)
+    const column = columnsRef.current[positionItem.columnIndex]!
+    column.items.splice(column.items.indexOf(item.key), 1)
+    attributesRef.current.delete(item.key)
+    refreshColumn(column)
     forceUpdate()
   })
 
