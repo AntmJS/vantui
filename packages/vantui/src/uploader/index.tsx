@@ -222,28 +222,28 @@ export function Uploader(props: UploaderProps) {
     },
     [previewFullImage, state.lists],
   )
-  const onPreviewVideo = useCallback(() => {
-    if (!previewFullImage) return
-    // const { index } = event.currentTarget.dataset
-    if (process.env.TARO_ENV === 'weapp') {
-      // eslint-disable-next-line
-      // @ts-ignore
-      wx.previewMedia({
-        sources: state.lists
-          .filter((item) => isVideoFile(item))
-          .map((item) =>
-            Object.assign(Object.assign({}, item), { type: 'video' }),
-          ),
-        // current: index,
-        // success() {
-        //   Taro.showToast({ title: '预览视频成功', icon: 'none' })
-        // },
-        fail() {
-          showToast({ title: '预览视频失败', icon: 'none' })
-        },
-      })
-    }
-  }, [previewFullImage, state.lists])
+  const onPreviewVideo = useCallback(
+    (event: ITouchEvent) => {
+      if (!previewFullImage) return
+      if (process.env.TARO_ENV === 'weapp') {
+        const { index } = event.currentTarget.dataset
+        const videos = state.lists.filter(isVideoFile)
+        const current = videos.indexOf(state.lists[index])
+        if (current < 0) return
+
+        // eslint-disable-next-line
+        // @ts-ignore
+        wx.previewMedia({
+          sources: videos.map((item) => ({ ...item, type: 'video' })),
+          current,
+          fail() {
+            showToast({ title: '预览视频失败', icon: 'none' })
+          },
+        })
+      }
+    },
+    [previewFullImage, state.lists],
+  )
   const onPreviewFile = useCallback(
     async (event: ITouchEvent) => {
       const { index } = event.currentTarget.dataset
