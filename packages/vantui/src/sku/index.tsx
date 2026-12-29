@@ -29,7 +29,8 @@ export default function Sku(props: SkuProps) {
 
   useEffect(
     function () {
-      if (!goodsId && goodsList && autoChoice) {
+      const hasGoodsId = goodsId !== undefined && goodsId !== null
+      if (!hasGoodsId && goodsList && autoChoice) {
         for (let i = 0; i < goodsList.length; i++) {
           const goodsItem = goodsList[i]
           if (goodsItem?.disabled !== true) {
@@ -40,7 +41,7 @@ export default function Sku(props: SkuProps) {
         }
       }
 
-      if (goodsId && goodsList) {
+      if (hasGoodsId && goodsList) {
         for (let i = 0; i < goodsList.length; i++) {
           const goodsItem = goodsList[i]
           if (goodsItem?.id === goodsId) {
