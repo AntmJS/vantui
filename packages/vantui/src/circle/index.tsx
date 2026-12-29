@@ -52,7 +52,11 @@ export function Circle(props: CircleProps) {
 
   useEffect(() => {
     Current.page = Current.page ?? { path: `page-${indexRef.current}` }
-    setTimeout(() => {
+    let disposed = false
+    let timer: ReturnType<typeof setTimeout>
+    const retryDelays = [100, 200, 400]
+
+    const initCanvas = () => {
       if (
         process.env.TARO_ENV !== 'h5' &&
         process.env.TARO_ENV !== 'swan' &&
@@ -63,10 +67,21 @@ export function Circle(props: CircleProps) {
           .select(`#${indexRef.current}`)
           .fields({ node: true, size: true })
           .exec((res) => {
-            const canvas = res[0].node
-            const ctx = canvas.getContext('2d')
-            canvas.width = res[0].width * 3
-            canvas.height = res[0].height * 3
+            if (disposed) return
+            const rect = res?.[0]
+            const canvas = rect?.node
+            const ctx =
+              rect?.width > 0 && rect?.height > 0 && canvas?.getContext?.('2d')
+
+            // 复杂页面首次查询时，画布节点或布局尺寸可能还没就绪。
+            if (!ctx) {
+              const delay = retryDelays.shift()
+              if (delay !== undefined) timer = setTimeout(initCanvas, delay)
+              return
+            }
+
+            canvas.width = rect.width * 3
+            canvas.height = rect.height * 3
             ctx.scale(3, 3)
             ref.current.ctx = ctx
             setReady(true)
@@ -76,7 +91,13 @@ export function Circle(props: CircleProps) {
         ref.current.ctx = ctx
         setReady(true)
       }
-    }, 100)
+    }
+
+    timer = setTimeout(initCanvas, 100)
+    return () => {
+      disposed = true
+      clearTimeout(timer)
+    }
   }, [])
 
   const setHoverColor = function () {
