@@ -23,7 +23,6 @@ interface WaterfallFlowItemProps<TRecord> {
    * 瀑布流属性
    * @param attributes 瀑布流属性
    * @param attributes.key 元素key
-   * @param attributes.left 左边距
    * @param attributes.top 上边距
    * @param attributes.width 宽度
    * @param attributes.height 高度
@@ -44,6 +43,8 @@ interface WaterfallFlowItemProps<TRecord> {
    * @default 100%
    */
   width: string
+  /** 相邻列起点的距离，供 calc 使用 */
+  columnStep: string
   /**
    * 元素延迟计算时间
    * @default 0
@@ -59,6 +60,7 @@ export function WaterfallFlowItem<TRecord extends BaseRecord>({
   onResize,
   onRemove,
   width,
+  columnStep,
   calculationDelay = 0,
 }: WaterfallFlowItemProps<TRecord>) {
   const forceUpdate = useForceUpdate()
@@ -76,10 +78,10 @@ export function WaterfallFlowItem<TRecord extends BaseRecord>({
     return {
       width,
       height: `${attributes?.height}px`,
-      left: `${attributes?.left}px`,
+      left: `calc(${columnStep} * ${attributes.columnIndex})`,
       top: `${attributes?.top}px`,
     }
-  }, [attributes, width])
+  }, [attributes, width, columnStep])
 
   const contentStyle = useMemo(() => {
     return {
