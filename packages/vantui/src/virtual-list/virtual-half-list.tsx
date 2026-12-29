@@ -48,7 +48,8 @@ function VirtualList_(
   }
 
   const prevDataLength = useRef(0)
-  const [scrollIntoView, setScrollIntoView] = useState('')
+  const [scrollTop, setScrollTop] = useState<number>()
+  const scrollVersion = useRef(0)
 
   const [rects, setRects] = useState({})
   const [showConfig, setShowConfig] = useState({
@@ -103,11 +104,14 @@ function VirtualList_(
 
   const handleScroll = useCallback(
     (e: BaseEventOrig<ScrollViewProps.onScrollDetail>) => {
-      const scrollTop = Math.floor(e.detail.scrollTop)
+      const offset = Math.floor(e.detail.scrollTop)
+      const version = scrollVersion.current
       updateRects()
       nextTick(() => {
+        // 回顶或重置后，忽略之前排队的滚动事件。
+        if (version !== scrollVersion.current) return
         if (Object.keys(rects).length) {
-          const startIndex = getClosestIndex(rects, scrollTop)
+          const startIndex = getClosestIndex(rects, offset)
           setShowConfig({
             head: startIndex,
             tail: startIndex + showCount,
@@ -122,6 +126,7 @@ function VirtualList_(
   )
 
   const reset = useCallback(() => {
+    scrollVersion.current++
     prevDataLength.current = 0
     setRects({})
     setShowConfig({
@@ -134,6 +139,7 @@ function VirtualList_(
   }, [showCount])
 
   const scrollToTop = useCallback(() => {
+    scrollVersion.current++
     setShowConfig({
       head: 0,
       tail: showCount,
@@ -141,10 +147,10 @@ function VirtualList_(
       NextTail: showCount * 2,
       transformY: `translateY(0px)`,
     })
-    setScrollIntoView('van-virtual-box-item0')
+    setScrollTop(0)
     nextTick(() => {
       setTimeout(() => {
-        setScrollIntoView('')
+        setScrollTop(undefined)
 
         backToTopSuccess?.()
       }, 33.33)
@@ -200,7 +206,7 @@ function VirtualList_(
       scrollY
       style={{ height: addUnit(height), ...(style as React.CSSProperties) }}
       onScroll={handleScroll}
-      scrollIntoView={scrollIntoView}
+      scrollTop={scrollTop}
       onTouchStart={onTouch}
       onTouchMove={onTouch}
     >
