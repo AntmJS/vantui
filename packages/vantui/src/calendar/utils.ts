@@ -52,9 +52,14 @@ export function getToday() {
   today.setHours(0, 0, 0, 0)
   return today
 }
+// 用本地年月日计算日历天数，避免夏令时切换和时分秒影响范围判断
+function getDayTimestamp(day: Date) {
+  const utc = new Date(0)
+  return utc.setUTCFullYear(day.getFullYear(), day.getMonth(), day.getDate())
+}
 export function calcDateNum(date: any) {
-  const day1 = new Date(date[0]).getTime()
-  const day2 = new Date(date[1]).getTime()
+  const day1 = getDayTimestamp(new Date(date[0]))
+  const day2 = getDayTimestamp(new Date(date[1]))
   return (day2 - day1) / 86400000 + 1
 }
 export function copyDates(dates: any) {
