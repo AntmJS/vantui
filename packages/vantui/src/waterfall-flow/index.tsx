@@ -37,6 +37,9 @@ export function WaterfallFlow<TRecord extends BaseRecord = any>(
     return `calc((100% - ${widthGutter * (columnNum - 1)}px) / ${columnNum})`
   }, [columnNum, widthGutter])
 
+  // 列间距加列宽。与 itemWidth 共用容器宽度，避免容器变宽或变窄后仍使用首次测量的像素值。
+  const columnStep = `(100% + ${widthGutter}px) / ${columnNum}`
+
   const style = useMemo(() => {
     return {
       width: '100%',
@@ -58,6 +61,7 @@ export function WaterfallFlow<TRecord extends BaseRecord = any>(
             renderItem={renderItem}
             attributes={attributes[item.key]!}
             width={itemWidth}
+            columnStep={columnStep}
             onResize={onResize}
             onRemove={onRemove}
             calculationDelay={calculationDelay}
