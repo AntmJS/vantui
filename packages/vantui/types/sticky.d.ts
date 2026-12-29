@@ -3,7 +3,17 @@ import { ViewProps } from '@tarojs/components'
 
 export interface StickyProps extends ViewProps {
   zIndex?: number
+  /**
+   * @description 吸附位置
+   * @default top
+   */
+  position?: 'top' | 'bottom'
   offsetTop?: number
+  /**
+   * @description 吸底时与视口底部的距离，单位为 px
+   * @default 0
+   */
+  offsetBottom?: number
   disabled?: boolean
   container?: () => any
   scrollTop?: number
