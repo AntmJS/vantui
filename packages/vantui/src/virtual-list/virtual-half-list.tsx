@@ -42,6 +42,7 @@ function VirtualList_(
     renderBackToTop,
     backToTopCritical,
     backToTopSuccess,
+    onScroll,
   } = {
     ...d,
     ...props,
@@ -117,8 +118,9 @@ function VirtualList_(
           })
         }
       })
+      onScroll?.(e)
     },
-    [showCount, rects, updateRects],
+    [showCount, rects, updateRects, onScroll],
   )
 
   const reset = useCallback(() => {
