@@ -1,5 +1,5 @@
 import { FunctionComponent, ReactNode, CSSProperties } from 'react'
-import { ViewProps } from '@tarojs/components'
+import { ScrollViewProps, ViewProps } from '@tarojs/components'
 
 export interface IVirtualListProps<T> extends ViewProps {
   /**
@@ -14,6 +14,10 @@ export interface IVirtualListProps<T> extends ViewProps {
    * @description 滚动外层容器高度
    */
   height: number | string
+  /**
+   * @description 列表滚动时触发，参数为 ScrollView 原始滚动事件
+   */
+  onScroll?: ScrollViewProps['onScroll']
   /**
    * @description 底部额外渲染
    */
