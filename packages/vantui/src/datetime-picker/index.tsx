@@ -10,7 +10,7 @@ import {
   useMemo,
 } from 'react'
 import { nextTick } from '@tarojs/taro'
-import { IPickerInstance, PickerChangeEvents } from '../../types/picker'
+import { IPickerInstance } from '../../types/picker'
 import VanPicker from '../picker/index'
 import {
   DatetimePickerProps,
@@ -197,9 +197,13 @@ export function DatetimePicker(
     [filter, getRanges],
   )
 
+  const originColumnsRef = useRef<{ values: (string | number)[] }[]>([])
+
   const updateColumns = useCallback(
     function (nowValue?: any) {
-      const results = getOriginColumns(nowValue).map((column: any) => ({
+      const originColumns = getOriginColumns(nowValue)
+      originColumnsRef.current = originColumns
+      const results = originColumns.map((column: any) => ({
         values: column.values.map((value: any) =>
           formatter(column.type, value),
         ),
@@ -313,34 +317,16 @@ export function DatetimePicker(
     [type, minDate, maxDate, minHour, maxHour, minMinute, maxMinute, value],
   )
 
-  const onChange_ = function (e: PickerChangeEvents) {
-    const valueArr: any = e.detail.value
+  const onChange_ = function () {
+    // 滚轮下标对应当前列。用切换后的日期重新计算范围会改变下标对应的值。
+    const indexes: number[] = getPicker().getIndexes()
+    const values = indexes.map(
+      (index, column) => originColumnsRef.current[column]?.values[index],
+    )
     let value: any
-    const picker = getPicker()
-    if (type === 'datetime') {
-      value = new Date(
-        `${valueArr[0]}-${valueArr[1]}-${valueArr[2]} ${valueArr[3]}:${valueArr[4]}`,
-      ).getTime()
-    } else if (type === 'date') {
-      value = new Date(`${valueArr[0]}-${valueArr[1]}-${valueArr[2]}`).getTime()
-    } else if (type === 'time') {
-      value = new Date(`${valueArr[0]}:${valueArr[1]}`).getTime()
-    } else if (type === 'year-month') {
-      value = new Date(`${valueArr[0]}-${valueArr[1]}`).getTime()
-    }
-
-    const originColumns = getOriginColumns(value)
-
     if (type === 'time') {
-      const indexes: number[] = picker.getIndexes()
-      value = `${+originColumns[0].values[
-        indexes[0] as number
-      ]}:${+originColumns[1].values[indexes[1] as number]}`
+      value = `${Number(values[0])}:${Number(values[1])}`
     } else {
-      const indexes = picker.getIndexes()
-      const values = indexes.map(
-        (value: number, index: number) => originColumns[index].values[value],
-      )
       const year = getTrueValue(values[0])
       const month = getTrueValue(values[1])
       const maxDate = getMonthEndDay(year, month)
