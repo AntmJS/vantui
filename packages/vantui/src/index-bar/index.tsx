@@ -44,55 +44,38 @@ export function IndexBar(props: IndexBarProps) {
   const scrollToAnchorIndexRef = useRef<any>(null)
   const rectRef = useRef<any>({})
 
-  const realAnchor = useRef<
-    { top: number; height: number; childIndex: number; index: number }[]
-  >([])
+  const realAnchor = useRef<{ top: number; height: number }[]>([])
 
-  const _children = useMemo(() => {
-    let anchorIndex = 0
-    return parseIndexAnchor(children).map((anchor: any, index: number) => {
-      // index  可能没有  他会用到children
-      if (anchor.node?.type?.displayName === 'IndexAnchor') {
-        realAnchor.current[anchorIndex] = {
-          ...(realAnchor.current[anchorIndex] ?? { top: 0, height: 0 }),
-          childIndex: index,
-          index: anchor.node?.props?.index,
-        }
-        anchorIndex += 1
+  // 深层节点可能暂时查不到。子节点的索引只随 children 变化，与测量结果分开保存。
+  const { items, anchorInfo } = useMemo(() => {
+    const anchorInfo: { childIndex: number; index: string | number }[] = []
+    const items = parseIndexAnchor(children).map(({ node }, childIndex) => {
+      if (node.type?.displayName === 'IndexAnchor') {
+        anchorInfo.push({ childIndex, index: node.props.index })
       }
-      const data = changeData[index]
-      const defaultProps = {
-        key: index,
-        id: `index-bar-item_${anchorIndex - 1}`,
-      }
-      const props = data
-        ? {
-            ...defaultProps,
-            ...data,
-          }
-        : defaultProps
-      return cloneElement(anchor.node, props)
+      return { node, id: `index-bar-item_${anchorInfo.length - 1}` }
     })
-  }, [changeData, children])
+    return { items, anchorInfo }
+  }, [children])
+
+  const _children = useMemo(
+    () =>
+      items.map(({ node, id }, index) =>
+        cloneElement(node, { key: index, id, ...changeData[index] }),
+      ),
+    [items, changeData],
+  )
 
   // 应该在 子组件中调用
   const _setAnchorsRect = useCallback(() => {
-    return getAllRect(null, '.van-index-anchor-wrapper').then((rects: any) => {
-      realAnchor.current = rects.map(
-        (
-          e: {
-            top: number
-            height: number
-          },
-          index: number,
-        ) => ({
-          ...(realAnchor.current[index] ?? {}),
-          top: e.top,
-          height: e.height,
-        }),
-      )
+    const selector = '.van-index-anchor-wrapper'
+    return getAllRect(null, selector, rectWrapper).then((rects: any) => {
+      realAnchor.current = rects.map((e: { top: number; height: number }) => ({
+        top: e.top + scrollTopRef.current,
+        height: e.height,
+      }))
     })
-  }, [])
+  }, [rectWrapper])
   const _scrollIntoView = useCallback(
     (top) => {
       pageScrollTo({
@@ -113,7 +96,7 @@ export function IndexBar(props: IndexBarProps) {
         top: rect.top + scrollTopRef.current,
       }
     })
-  }, [])
+  }, [rectWrapper])
 
   const _setSiderbarRect = useCallback(() => {
     return getRect(null, '.van-index-bar__sidebar', rectWrapper).then(
@@ -127,7 +110,7 @@ export function IndexBar(props: IndexBarProps) {
         }
       },
     )
-  }, [])
+  }, [rectWrapper])
   const _getActiveAnchorIndex = useCallback(() => {
     const child = realAnchor.current
     for (let i = child.length - 1; i >= 0; i--) {
@@ -165,6 +148,8 @@ export function IndexBar(props: IndexBarProps) {
       }
 
       realAnchor.current.forEach((item, index) => {
+        const info = anchorInfo[index]
+        if (!info) return
         if (index === active) {
           let wrapperStyle = ''
           let anchorStyle = `
@@ -181,7 +166,7 @@ export function IndexBar(props: IndexBarProps) {
             color: ${highlightColor};
           `
           }
-          updateStyle[item.childIndex] = {
+          updateStyle[info.childIndex] = {
             active: true,
             anchorStyle,
             wrapperStyle,
@@ -202,12 +187,12 @@ export function IndexBar(props: IndexBarProps) {
           z-index: ${zIndex};
           color: ${highlightColor};
         `
-          updateStyle[item.childIndex] = {
+          updateStyle[info.childIndex] = {
             active: true,
             anchorStyle,
           }
         } else {
-          updateStyle[item.childIndex] = {
+          updateStyle[info.childIndex] = {
             active: false,
             anchorStyle: '',
             wrapperStyle: '',
@@ -218,6 +203,7 @@ export function IndexBar(props: IndexBarProps) {
     }
   }, [
     _children.length,
+    anchorInfo,
     _getActiveAnchorIndex,
     highlightColor,
     sticky,
@@ -238,19 +224,21 @@ export function IndexBar(props: IndexBarProps) {
 
       const currentItem = realAnchor.current[index]
 
-      if (currentItem) {
+      const info = anchorInfo[index]
+      if (currentItem && info) {
         _scrollIntoView(currentItem.top)
-        onSelect?.({ detail: currentItem.index })
+        onSelect?.({ detail: info.index })
       }
     },
-    [_scrollIntoView, onSelect],
+    [_scrollIntoView, anchorInfo, onSelect],
   )
 
   const _onTouchMove = useCallback(
     (event) => {
       event.stopPropagation()
       event.preventDefault()
-      const sidebarLength = realAnchor.current.length || 0
+      const sidebarLength = realAnchor.current.length
+      if (!sidebarLength || !sidebarRef.current?.height) return
       const touch = event.touches[0] as ITouch
       const itemHeight = sidebarRef.current.height / sidebarLength
       let index = Math.floor(
