@@ -10,6 +10,12 @@ import { getRect, addUnit } from '../common/utils'
 import { get } from '../default-props'
 
 const MIN_DISTANCE = 10
+
+function decimalPlaces(value: number) {
+  const [base = '', exponent = '0'] = String(value).split('e')
+  return Math.max(0, (base.split('.')[1]?.length || 0) - Number(exponent))
+}
+
 function getDirection(x: number, y: number) {
   if (x > y && x > MIN_DISTANCE) {
     return 'horizontal'
@@ -136,6 +142,7 @@ export function Slider(props: SliderProps) {
   const calcMainAxis = useCallback(
     function (value_) {
       const scope = getScope(max, min)
+      if (!scope) return '0%'
       if (isRange(value_)) {
         return `${((value_[1] - value_[0]) * 100) / scope}%`
       }
@@ -147,6 +154,7 @@ export function Slider(props: SliderProps) {
   const calcOffset = useCallback(
     (value_) => {
       const scope = getScope(max, min)
+      if (!scope) return '0%'
       if (isRange(value_)) {
         return ((value_[0] - Number(min)) * 100) / scope + '%'
       }
@@ -157,7 +165,27 @@ export function Slider(props: SliderProps) {
 
   const format = useCallback(
     function (value) {
-      return Math.round(Math.max(min, Math.min(value, max)) / step) * step
+      const bounded = Math.max(min, Math.min(value, max))
+      if (
+        bounded === min ||
+        bounded === max ||
+        !Number.isFinite(+step) ||
+        step <= 0
+      ) {
+        return bounded
+      }
+
+      // 步长从 min 开始计算；取整后仍可能超过 max。
+      const units = (bounded - min) / step
+      // 避免 0.15 / 0.1 变成 1.4999999999999998 而向下取整。
+      const steps = Number.isInteger(units)
+        ? units
+        : Math.round(Number(units.toPrecision(15)))
+      const snapped = Number(min) + steps * step
+      const precision = Math.max(decimalPlaces(min), decimalPlaces(step))
+      const result =
+        precision <= 20 ? Number(snapped.toFixed(precision)) : snapped
+      return Math.max(min, Math.min(result, max))
     },
     [max, min, step],
   )
@@ -234,7 +262,6 @@ export function Slider(props: SliderProps) {
         setButtonIndex(index || 0)
       }
       touchStart(event)
-      setstartValue(format(value_))
       setNewValue(value_)
       if (isRange(value_)) {
         setstartValue(value_.map((val: any) => format(val)))
@@ -268,15 +295,13 @@ export function Slider(props: SliderProps) {
         diff = (touchState.deltaY / rect.height) * getRange()
       }
 
-      if (isRange(startValue)) {
-        newValue[buttonIndex] = startValue[buttonIndex] + diff
-        setNewValue(newValue)
-      } else {
-        let newValue_ = newValue
-        newValue_ = (startValue || 0) + diff
-        setNewValue(newValue_)
-      }
-      updateValue(newValue, false, true)
+      const nextValue = isRange(startValue)
+        ? startValue.map((v: number, i: number) =>
+            i === buttonIndex ? v + diff : v,
+          )
+        : (startValue || 0) + diff
+      setNewValue(nextValue)
+      updateValue(nextValue, false, true)
     },
     [
       rect,
@@ -289,7 +314,6 @@ export function Slider(props: SliderProps) {
       isRange,
       startValue,
       updateValue,
-      newValue,
       buttonIndex,
     ],
   )
@@ -311,12 +335,12 @@ export function Slider(props: SliderProps) {
       if (disabled) return
       const target = process.env.TARO_ENV === 'h5' ? event : event.detail
       let value =
-        (((target.x || target.clientX) - rect.left) / rect.width) * getRange() +
+        (((target.x ?? target.clientX) - rect.left) / rect.width) * getRange() +
         Number(min)
 
       if (vertical) {
         value =
-          (((target.y || target.clientY) - rect.top) / rect.height) *
+          (((target.y ?? target.clientY) - rect.top) / rect.height) *
             getRange() +
           Number(min)
       }
