@@ -13,7 +13,7 @@ import { Pagination } from '@antmjs/vantui'
 ### 基础用法
 
 通过 modelValue 来绑定当前页码时，组件为受控状态，分页显示取决于传入的 modelValue，一般搭配 onChange 使用。
-不需要受控时，可通过 defaultCurrentPage 指定当前页码
+不传 modelValue 时，可通过 defaultValue 指定初始页码。翻页后，父组件重新渲染不会重置当前页。
 
 ::: $demo1 :::
 
@@ -40,7 +40,7 @@ import { Pagination } from '@antmjs/vantui'
 | 参数           | 说明                                                                  | 类型                                                                                                                                                                                                                            | 默认值                 | 必填    |
 | -------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------- |
 | defaultValue   | 默认页码                                                              | _&nbsp;&nbsp;number<br/>_                                                                                                                                                                                                       | 1                      | `false` |
-| modelValue     | 当前页码                                                              | _&nbsp;&nbsp;number<br/>_                                                                                                                                                                                                       | 1                      | `true`  |
+| modelValue     | 当前页码                                                              | _&nbsp;&nbsp;number<br/>_                                                                                                                                                                                                       | 1                      | `false` |
 | mode           | -                                                                     | _&nbsp;&nbsp;"multi"&nbsp;&brvbar;&nbsp;"simple"<br/>_                                                                                                                                                                          | multi                  | `false` |
 | prevText       | 自定义上一页按钮内容                                                  | _&nbsp;&nbsp;ReactNode<br/>_                                                                                                                                                                                                    | 上一页                 | `false` |
 | nextText       | 自定义下一页按钮内容                                                  | _&nbsp;&nbsp;ReactNode<br/>_                                                                                                                                                                                                    | 下一页                 | `false` |

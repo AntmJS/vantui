@@ -11,7 +11,7 @@ export interface PaginationProps extends ViewProps {
    * @description 当前页码
    * @default 1
    */
-  modelValue: number
+  modelValue?: number
   /**
    * 展示模式
    * @default multi
