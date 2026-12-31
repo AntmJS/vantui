@@ -143,14 +143,12 @@ const Index = (props: CountUpProps, ref: React.ForwardedRef<ICountUpRef>) => {
 
     let value: number
     if (useEasing) {
-      value = countDown
-        ? easingFn(progress, 0, localStartVal - endVal, localDuration)
-        : easingFn(
-            progress,
-            localStartVal,
-            endVal - localStartVal,
-            localDuration,
-          )
+      value = easingFn(
+        progress,
+        localStartVal,
+        endVal - localStartVal,
+        localDuration,
+      )
     } else {
       value = countDown
         ? localStartVal - (localStartVal - endVal) * (progress / localDuration)
