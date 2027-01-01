@@ -72,6 +72,14 @@
       .theme(min-height, '@field-text-area-min-height');
     }
 
+    &--readonly {
+      color: var(
+        --field-input-readonly-text-color,
+        var(--field-input-text-color, @field-input-text-color)
+      );
+      -webkit-text-fill-color: currentColor;
+    }
+
     &--error {
       .theme(color, '@field-input-error-text-color');
     }

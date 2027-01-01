@@ -261,6 +261,7 @@ export function Field(props: FieldProps) {
                 type,
                 {
                   disabled,
+                  readonly: readonly && !disabled && !error,
                   error,
                 },
               ]) +
@@ -312,6 +313,7 @@ export function Field(props: FieldProps) {
                 inputAlign,
                 {
                   disabled,
+                  readonly: readonly && !disabled && !error,
                   error,
                 },
               ]) + ' input-class'

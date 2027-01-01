@@ -80,6 +80,20 @@ function Demo() {
 }
 ```
 
+### 只读文字颜色
+
+为只读输入框单独指定文字颜色。未设置时沿用输入文字色。显式传入 `disabled` 或 `error` 时仍使用对应状态的样式。
+
+```jsx
+<Field className="order-id" label="订单号" value="A2027" readonly />
+```
+
+```css
+.order-id {
+  --field-input-readonly-text-color: #176448;
+}
+```
+
 ### 错误提示
 
 通过`error`或者`errorMessage`属性增加对应的错误提示。
@@ -270,6 +284,7 @@ function Demo() {
 | ------------------------------------ | ----------------- |
 | --field-label-color                  | ` @gray-7;`       |
 | --field-input-text-color             | ` @text-color;`   |
+| --field-input-readonly-text-color    | ` --field-input-text-color` |
 | --field-input-error-text-color       | ` @red;`          |
 | --field-input-disabled-text-color    | ` @gray-5;`       |
 | --field-placeholder-text-color       | ` @gray-5;`       |
