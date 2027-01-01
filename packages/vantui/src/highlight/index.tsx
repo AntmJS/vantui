@@ -11,7 +11,7 @@ interface Chunk {
 }
 
 export function Highlight(props: HighlightProps) {
-  const { autoEscape, caseSensitive, keywords, sourceString } = props
+  const { autoEscape = true, caseSensitive, keywords, sourceString } = props
 
   const highlightChunks = useMemo(() => {
     // 是否区分大小写
