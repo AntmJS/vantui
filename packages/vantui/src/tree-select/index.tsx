@@ -1,5 +1,5 @@
 import { View, ScrollView } from '@tarojs/components'
-import { useCallback, useState, useEffect } from 'react'
+import { useCallback, useState } from 'react'
 import * as utils from '../wxs/utils'
 import VanSidebarItem from '../sidebar-item/index'
 import VanSidebar from '../sidebar/index'
@@ -25,7 +25,7 @@ export function TreeSelect(props: TreeSelectProps) {
     ...d,
     ...props,
   }
-  const [subItems, setSubItems] = useState<any[]>([])
+  const subItems = items[mainActiveIndex]?.children ?? []
   const _onSelectItem = useCallback(
     (event, item) => {
       const isArray = Array.isArray(activeId)
@@ -54,11 +54,6 @@ export function TreeSelect(props: TreeSelectProps) {
     },
     [onClickNav, items],
   )
-
-  useEffect(() => {
-    const { children = [] } = items[mainActiveIndex] || {}
-    setSubItems(children)
-  }, [items, mainActiveIndex, setSubItems])
 
   return (
     <View
