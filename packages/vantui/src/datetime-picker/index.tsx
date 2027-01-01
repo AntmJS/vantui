@@ -32,6 +32,19 @@ import {
 
 const d = get().DatetimePicker
 
+function parseDateString(value: string) {
+  const parts =
+    /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(value) ||
+    /^(\d{4})年(\d{1,2})月(?:(\d{1,2})日)?$/.exec(value)
+  if (!parts) return new Date(value).getTime()
+
+  // 年月和日期是本地日历值，直接解析 YYYY-MM 或 YYYY-MM-DD 会按 UTC 零点处理
+  const [, year, month, day = '01'] = parts
+  return new Date(
+    `${year}-${padZero(month)}-${padZero(day)}T00:00:00`,
+  ).getTime()
+}
+
 export function DatetimePicker(
   props: DatetimePickerProps,
   ref_: ForwardedRef<IDatetimePickerInstance>,
@@ -299,7 +312,7 @@ export function DatetimePicker(
     function () {
       let v = value
       if (type !== 'time' && typeof value === 'string') {
-        v = new Date(value).getTime()
+        v = parseDateString(value)
       }
       const val = correctValue(v)
       syncColumns(val)
