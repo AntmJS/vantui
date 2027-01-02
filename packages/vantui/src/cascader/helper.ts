@@ -67,6 +67,7 @@ const defaultConvertConfig = {
 export const convertListToOptions = (
   list: CascaderOption[],
   options: convertConfig,
+  childrenKey = 'children',
 ): CascaderOption[] => {
   const mergedOptions = {
     ...defaultConvertConfig,
@@ -90,7 +91,7 @@ export const convertListToOptions = (
 
     children.push(node)
 
-    node.children = map[id] || (map[id] = [])
+    node[childrenKey] = map[id] || (map[id] = [])
   })
 
   if (sortKey) {

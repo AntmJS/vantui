@@ -122,6 +122,7 @@ const InternalCascader = (props: CascaderProps) => {
       state.optionsData = convertListToOptions(
         options as CascaderOption[],
         convertConfig as convertConfig,
+        state.configs.childrenKey,
       )
     } else {
       state.optionsData = options
