@@ -1,4 +1,10 @@
-import React, { useRef, useMemo, useCallback, useState } from 'react'
+import React, {
+  useRef,
+  useMemo,
+  useCallback,
+  useState,
+  useLayoutEffect,
+} from 'react'
 import { View, Text } from '@tarojs/components'
 import classNames from 'classnames'
 import { NumberKeyboardProps } from '../../types/number-keyboard'
@@ -46,24 +52,37 @@ export const NumberKeyboard: React.FC<NumberKeyboardProps> = (props) => {
     return keyList
   }, [randomOrder, shuffle, confirmText, customKey])
 
-  const timeoutRef = useRef(-1)
-  const intervalRef = useRef(-1)
+  const deleteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  )
+  const onDeleteRef = useRef(props.onDelete)
+  const hasConfirm = !!confirmText
 
-  const onDelete = useCallback(() => {
-    props.onDelete?.()
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    onDeleteRef.current = props.onDelete
   }, [props.onDelete])
 
+  const onBackspacePressEnd = useCallback(() => {
+    if (deleteTimer.current !== undefined) {
+      clearTimeout(deleteTimer.current)
+      deleteTimer.current = undefined
+    }
+  }, [])
+
+  // 键盘隐藏、切换布局或卸载时，原按键可能收不到 touchend。
+  useLayoutEffect(
+    () => onBackspacePressEnd,
+    [onBackspacePressEnd, visible, hasConfirm],
+  )
+
   const onBackspacePressStart = () => {
-    timeoutRef.current = window.setTimeout(() => {
-      onDelete()
-      intervalRef.current = window.setInterval(onDelete, 150)
-    }, 700)
-  }
-  const onBackspacePressEnd = () => {
-    clearTimeout(timeoutRef.current)
-    clearInterval(intervalRef.current)
+    onBackspacePressEnd()
+    const repeatDelete = () => {
+      // 删除回调可能同步关闭键盘，先保存定时器以便清理。
+      deleteTimer.current = setTimeout(repeatDelete, 150)
+      onDeleteRef.current?.()
+    }
+    deleteTimer.current = setTimeout(repeatDelete, 700)
   }
 
   // 点击键盘按键
@@ -73,7 +92,7 @@ export const NumberKeyboard: React.FC<NumberKeyboardProps> = (props) => {
 
     switch (key) {
       case 'BACKSPACE':
-        onDelete?.()
+        props.onDelete?.()
         break
       case 'OK':
         props.onConfirm?.()
@@ -135,6 +154,7 @@ export const NumberKeyboard: React.FC<NumberKeyboardProps> = (props) => {
             onBackspacePressEnd()
           }
         }}
+        onTouchCancel={key === 'BACKSPACE' ? onBackspacePressEnd : undefined}
         onClick={(e) => {
           onKeyPress(e, key)
         }}
@@ -167,7 +187,7 @@ export const NumberKeyboard: React.FC<NumberKeyboardProps> = (props) => {
           >
             {keys.map(renderKey)}
           </View>
-          {!!confirmText && (
+          {hasConfirm && (
             <View className={`${classPrefix}-confirm`}>
               <View
                 className={`${classPrefix}-key extra-key bs-key`}
@@ -175,9 +195,10 @@ export const NumberKeyboard: React.FC<NumberKeyboardProps> = (props) => {
                   onBackspacePressStart()
                 }}
                 onTouchEnd={(e) => {
-                  onKeyPress(e, 'BACKSPACE')
                   onBackspacePressEnd()
+                  onKeyPress(e, 'BACKSPACE')
                 }}
+                onTouchCancel={onBackspacePressEnd}
                 // onClick={(e) => onKeyPress(e, 'BACKSPACE')}
               >
                 <Icon name="close" size={40} />
